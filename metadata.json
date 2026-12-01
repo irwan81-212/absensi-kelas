@@ -1,0 +1,6 @@
+{
+  "name": "Absensi Siswa",
+  "description": "Aplikasi Absensi Siswa Digital dengan kalender libur, manajemen rombel, rekap tahunan, impor/ekspor Excel, cetak PDF, dan backup data.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
