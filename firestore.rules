@@ -1,0 +1,243 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidSchoolProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.sekolah is string && data.sekolah.size() >= 1 && data.sekolah.size() <= 120 &&
+             data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 80 &&
+             data.tahunAjaran is string && data.tahunAjaran.size() >= 4 && data.tahunAjaran.size() <= 20 &&
+             data.kota is string && data.kota.size() >= 1 && data.kota.size() <= 80 &&
+             data.kepsekNama is string && data.kepsekNama.size() <= 120 &&
+             data.kepsekNip is string && data.kepsekNip.size() <= 40 &&
+             data.guruNama is string && data.guruNama.size() <= 120 &&
+             data.guruNip is string && data.guruNip.size() <= 40 &&
+             isValidId(data.activeRombelId) &&
+             data.selectedYear is int && data.selectedYear >= 2020 && data.selectedYear <= 2100 &&
+             data.selectedMonth is int && data.selectedMonth >= 0 && data.selectedMonth <= 11;
+    }
+
+    function isValidRombel(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 80 &&
+             data.peran is string && data.peran.size() >= 1 && data.peran.size() <= 80 &&
+             data.guruNama is string && data.guruNama.size() >= 1 && data.guruNama.size() <= 120 &&
+             data.guruNip is string && data.guruNip.size() <= 40 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100000;
+    }
+
+    function isValidStudent(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             isValidId(data.rombelId) &&
+             data.nis is string && data.nis.size() <= 40 &&
+             data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120 &&
+             data.jk in ['L', 'P'] &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100000;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.year is int && data.year >= 2020 && data.year <= 2100 &&
+             data.month is int && data.month >= 0 && data.month <= 11 &&
+             data.day is int && data.day >= 1 && data.day <= 31 &&
+             isValidId(data.studentId) &&
+             data.status in ['H', 'S', 'I', 'A'];
+    }
+
+    function isValidHolidayMonth(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.periodKey is string && data.periodKey.size() >= 3 && data.periodKey.size() <= 20 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.days is map && data.days.size() <= 31;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'sekolah', 'kelas', 'tahunAjaran', 'kota',
+                         'kepsekNama', 'kepsekNip', 'guruNama', 'guruNip',
+                         'activeRombelId', 'selectedYear', 'selectedMonth',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'sekolah', 'kelas', 'tahunAjaran', 'kota',
+                         'kepsekNama', 'kepsekNip', 'guruNama', 'guruNip',
+                         'activeRombelId', 'selectedYear', 'selectedMonth',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSchoolProfile(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidSchoolProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'sekolah', 'kelas', 'tahunAjaran', 'kota',
+                         'kepsekNama', 'kepsekNip', 'guruNama', 'guruNip',
+                         'activeRombelId', 'selectedYear', 'selectedMonth',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /rombels/{rombelId} {
+        allow get: if isOwner(userId) && isValidId(rombelId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(rombelId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'nama', 'peran', 'guruNama', 'guruNip',
+                           'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'nama', 'peran', 'guruNama', 'guruNip',
+                           'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRombel(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(rombelId) &&
+                         isValidRombel(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'nama', 'peran', 'guruNama', 'guruNip', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(rombelId);
+      }
+
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(studentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(studentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'rombelId', 'nis', 'nama', 'jk',
+                           'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'rombelId', 'nis', 'nama', 'jk',
+                           'sortOrder', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStudent(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(studentId) &&
+                         isValidStudent(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'rombelId', 'nis', 'nama', 'jk', 'sortOrder', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(studentId);
+      }
+
+      match /attendance/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'year', 'month', 'day', 'studentId',
+                           'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'year', 'month', 'day', 'studentId',
+                           'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAttendanceRecord(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidAttendanceRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /holidays/{periodKey} {
+        allow get: if isOwner(userId) && isValidId(periodKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(periodKey) &&
+                         incoming().keys().hasAll([
+                           'userId', 'periodKey', 'note', 'days', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'periodKey', 'note', 'days', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHolidayMonth(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(periodKey) &&
+                         isValidHolidayMonth(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'note', 'days', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(periodKey);
+      }
+    }
+  }
+}

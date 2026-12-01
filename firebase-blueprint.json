@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "SchoolProfile": {
+      "title": "SchoolProfile",
+      "description": "School profile, active rombel, selected period, and leadership details owned by the signed-in educator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the owner." },
+        "sekolah": { "type": "string", "description": "School or madrasah name." },
+        "kelas": { "type": "string", "description": "Default class/rombel name." },
+        "tahunAjaran": { "type": "string", "description": "Academic year string (e.g., 2026/2027)." },
+        "kota": { "type": "string", "description": "City name used in PDF print signatures." },
+        "kepsekNama": { "type": "string", "description": "Principal full name." },
+        "kepsekNip": { "type": "string", "description": "Principal NIP." },
+        "guruNama": { "type": "string", "description": "Default teacher full name." },
+        "guruNip": { "type": "string", "description": "Default teacher NIP." },
+        "activeRombelId": { "type": "string", "description": "Currently selected rombel document ID." },
+        "selectedYear": { "type": "integer", "description": "Selected attendance year (e.g., 2026)." },
+        "selectedMonth": { "type": "integer", "description": "Selected attendance month index (0..11)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "sekolah", "kelas", "tahunAjaran", "kota",
+        "kepsekNama", "kepsekNip", "guruNama", "guruNip",
+        "activeRombelId", "selectedYear", "selectedMonth",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Rombel": {
+      "title": "Rombel",
+      "description": "Class group (Rombongan Belajar) with assigned teacher role, name, and NIP.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nama": { "type": "string" },
+        "peran": { "type": "string" },
+        "guruNama": { "type": "string" },
+        "guruNip": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama", "peran", "guruNama", "guruNip", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student roster entry belonging to a rombel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rombelId": { "type": "string" },
+        "nis": { "type": "string" },
+        "nama": { "type": "string" },
+        "jk": { "type": "string", "enum": ["L", "P"] },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rombelId", "nis", "nama", "jk", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily student attendance status cell (H, S, I, A).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "year": { "type": "integer" },
+        "month": { "type": "integer" },
+        "day": { "type": "integer" },
+        "studentId": { "type": "string" },
+        "status": { "type": "string", "enum": ["H", "S", "I", "A"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "year", "month", "day", "studentId", "status", "createdAt", "updatedAt"]
+    },
+    "HolidayMonth": {
+      "title": "HolidayMonth",
+      "description": "Custom education calendar holiday overrides and note for a specific year-month period.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "periodKey": { "type": "string" },
+        "note": { "type": "string" },
+        "days": { "type": "object", "description": "Map of day-of-month string keys to boolean holiday flags." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "periodKey", "note", "days", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/SchoolProfile" },
+      "description": "Per-user school profile and UI period state."
+    },
+    "/users/{userId}/rombels/{rombelId}": {
+      "schema": { "$ref": "#/entities/Rombel" },
+      "description": "Class groups owned by the authenticated user."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student roster records owned by the authenticated user."
+    },
+    "/users/{userId}/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance entries owned by the authenticated user."
+    },
+    "/users/{userId}/holidays/{periodKey}": {
+      "schema": { "$ref": "#/entities/HolidayMonth" },
+      "description": "Monthly holiday calendar overrides owned by the authenticated user."
+    }
+  }
+}
